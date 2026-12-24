@@ -1,0 +1,45 @@
+name: Views holen
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: views
+
+jobs:
+  views:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Alte Zahlen lesen
+        run: |
+          if git fetch --depth 1 origin data; then git show FETCH_HEAD:views.json > old.json || rm -f old.json; fi
+
+      - name: Views holen
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
+        run: python3 views.py
+
+      # Der Zweig "data" hat immer nur 1 Commit. So waechst das Projekt nicht.
+      - name: Datei speichern
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b data
+          git add views.json
+          git -c user.name="views" -c user.email="views@users.noreply.github.com" commit -q -m "Views"
+          git push -q -f "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
